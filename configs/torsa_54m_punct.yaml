@@ -1,0 +1,72 @@
+# Project 1: Bengali ASR Punctuation & Formatting Restorer
+# Base Model : ASPal8/torsa-54m-base (54.54M params, 1,024 ctx, 32,768 Bengali Unigram)
+# Target Set : Rich 9-mark Bengali punctuation (। , ? ! : ; - — ")
+# Modes      : Supports both Full SFT (default) and LoRA (--mode lora)
+
+project:
+  name: "torsa-54m-bn-punct"
+  base_model: "ASPal8/torsa-54m-base"
+  hub_repo_default: "ASPal8/torsa-54m-bn-punct"
+  instruction: "বিরামচিহ্ন বসাও:"
+
+dataset:
+  seed: 42
+  # Source stream limits (docs read from HF streaming; runs ~5 min on Colab CPU)
+  bn_wiki_docs: 35000
+  bn_wikisource_docs: 25000
+  bn_web_docs: 60000
+
+  # Chunk sizing (safe for Torsa 1,024 ctx: input + output <= ~450 tokens!)
+  min_words: 12
+  max_words: 120
+  min_chars: 60
+  max_chars: 700
+  max_non_bn_alpha_ratio: 0.12     # Allow natural Banglish/tech terms (Python, COVID) while blocking non-BN noise
+
+  # Final balanced split sizes
+  train_size: 90000
+  val_size: 2000
+  test_size: 2000
+
+  # Stratification floors inside train_size so rare ASR marks (?, !, :, ;, —, ") get strong recall!
+  min_question_ratio: 0.22         # At least 22% of train chunks contain '?'
+  min_exclamation_ratio: 0.12      # At least 12% of train chunks contain '!'
+  min_rich_format_ratio: 0.20      # At least 20% contain ':', ';', '—', '"', or compound '-'
+  keep_clean_punctuation_marks: ["।", ",", "?", "!", ":", ";", "-", "—", "\""]
+
+training:
+  mode: "full"                     # "full" (default for 54M) or "lora" (r=16 multi-adapter)
+  epochs: 3
+  micro_batch_size: 16             # ~6-8 GB VRAM on Colab L4/T4
+  grad_accum_steps: 4              # Effective batch = 64 examples/step (~4,200 steps for 90k x 3)
+  peak_lr_full: 1.0e-4             # Slightly higher than chat SFT: narrow deterministic task on 54M
+  peak_lr_lora: 3.0e-4             # Standard higher LR for LoRA adapters (only 3.4% weights trained)
+  min_lr_ratio: 0.08
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  grad_clip: 1.0
+  max_seq_len: 768                 # Fits prompt + 120-word input + 120-word output comfortably inside 1,024 ctx
+  eval_every: 400
+  eval_gen_samples: 80             # Live greedy Punctuation F1 & WPR sample size during training
+  log_every: 25
+  seed: 42
+  grad_checkpointing: false
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+inference:
+  chunk_words: 90                  # Sliding-window chunk size for long transcripts
+  overlap_words: 15                # Context overlap between consecutive chunks
+  max_new_tokens_ratio: 1.30       # Output token cap relative to input tokens
+  word_preserving_guard: true      # Guarantee 100% word preservation in production!

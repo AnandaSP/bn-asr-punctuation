@@ -1,0 +1,45 @@
+# Local run archive notebook (keep only clean reproducible notebooks on GitHub)
+notebooks/01_train_and_eval_punct.ipynb
+
+# Generated datasets, checkpoints, evals & caches (never commit to GitHub)
+data/
+data_polish/
+checkpoints/
+ckpt*/
+eval*/
+export_*/
+_raw_onnx/
+wandb/
+logs/
+
+# Model weights, tokenizers & binary files (hosted on Hugging Face Hub)
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.onnx
+*.onnx_data
+*.gguf
+*.model
+*.vocab
+
+# Secrets & environment files
+.env
+.env.*
+*.token
+*secret*
+
+# Python & notebooks
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.ipynb_checkpoints/
+
+# OS junk
+.DS_Store
+Thumbs.db

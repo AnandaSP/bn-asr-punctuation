@@ -1,0 +1,66 @@
+# Project 1: Bengali ASR Punctuation & Formatting Restorer (Higher-Capacity Upgrade)
+# Base Model : ASPal8/ajoy-150m-base (149.07M params, 2,048 ctx, 32,768 Bengali Unigram)
+# Target Set : Rich 9-mark Bengali punctuation (। , ? ! : ; - — ")
+# Modes      : Supports LoRA (recommended for 150M multi-adapter Space) or Full SFT (--mode full)
+
+project:
+  name: "ajoy-150m-bn-punct"
+  base_model: "ASPal8/ajoy-150m-base"
+  hub_repo_default: "ASPal8/ajoy-150m-bn-punct"
+  instruction: "বিরামচিহ্ন বসাও:"
+
+dataset:
+  seed: 42
+  # Reuses the exact same dataset built for Torsa-54M for apples-to-apples F1 comparison!
+  bn_wiki_docs: 35000
+  bn_wikisource_docs: 25000
+  bn_web_docs: 60000
+  min_words: 12
+  max_words: 120
+  min_chars: 60
+  max_chars: 700
+  max_non_bn_alpha_ratio: 0.12
+  train_size: 90000
+  val_size: 2000
+  test_size: 2000
+  min_question_ratio: 0.22
+  min_exclamation_ratio: 0.12
+  min_rich_format_ratio: 0.20
+  keep_clean_punctuation_marks: ["।", ",", "?", "!", ":", ";", "-", "—", "\""]
+
+training:
+  mode: "lora"                     # Default LoRA r=16 (~4.1M trainable); pass --mode full for Flagship Full SFT!
+  epochs: 2                        # 2 epochs (2,814 steps) is the sweet spot for 150M on 90k pairs (avoids ep-3 overfit)
+  micro_batch_size: 8              # Safe on L4 24 GB (~12 GB VRAM); on A100 40 GB use --micro-bs 16 --grad-acc 4
+  grad_accum_steps: 8              # Effective batch = 64 examples/step (same as Torsa!)
+  peak_lr_full: 5.0e-5
+  peak_lr_lora: 2.0e-4
+  min_lr_ratio: 0.08
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  grad_clip: 1.0
+  max_seq_len: 1024
+  eval_every: 600
+  eval_gen_samples: 40
+  log_every: 25
+  seed: 42
+  grad_checkpointing: false        # Punctuation chunks are short (~120 tok avg) -> fits L4/A100 without grad_ckpt (~30% faster!)
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+inference:
+  chunk_words: 140
+  overlap_words: 20
+  max_new_tokens_ratio: 1.30
+  word_preserving_guard: true
